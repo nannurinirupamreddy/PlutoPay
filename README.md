@@ -17,6 +17,7 @@ PlutoPay is a console-based Java application that simulates a secure peer-to-pee
 - 📄 **JSON Data Persistence**: User data is stored in `users.json`; no serialization is used.
 - 📌 **PIN Verification**: Set and validate PINs for secure payments.
 - 🔒 **Hashed Credentials**: Passwords and PINs are stored as salted PBKDF2-SHA256 hashes, never as plain text. Older plain-text accounts are upgraded automatically on their next login.
+- 🚨 **Fraud Rules**: Before money leaves an account, `FraudGuard` holds the payment if the account has already started 5 payments in the last minute (a sign of a drained account), or if the amount is over 5x its median recent payment and above $200. The check and the record happen under one per-account lock, so simultaneous payments can't slip past the limit together.
 - 🧵 **Thread-Safe Transfers**: Every payment goes through one transfer method that locks both accounts in account-ID order, so concurrent payments never lose or create money and never deadlock. Negative, zero, and NaN amounts are rejected on every payment path.
 
 ---
@@ -32,6 +33,7 @@ PlutoPay is a console-based Java application that simulates a secure peer-to-pee
 | `FavouriteID.java`    | Represents saved favorite user IDs                   |
 | `MoneyRequests.java`  | Represents incoming money requests                   |
 | `SharedCard.java`     | Represents a shared card between users               |
+| `FraudGuard.java`     | Velocity and unusual-amount fraud rules              |
 | `users.json`          | JSON storage for all user accounts and transactions |
 | `latestAccountID.txt` | Tracks the latest account ID for uniqueness         |
 
@@ -60,5 +62,10 @@ PlutoPay is a console-based Java application that simulates a secure peer-to-pee
 ./scripts/check.sh
 ```
 
-Compiles the app and runs 13 checks, including a stress test of 200,000 transfers across 8 threads that verifies the total money in the system never changes and no account goes negative. GitHub Actions runs the same script on every push.
+Compiles the app and runs 27 checks:
+
+- **13 transfer checks**, including a stress test of 200,000 transfers across 8 threads that verifies the total money in the system never changes and no account goes negative.
+- **14 fraud checks**: bursts are held, the one-minute window slides, accounts are independent, unusually large payments are held while normal ones pass, and 2,000 rounds of 8 simultaneous payments at the limit never let more than one through.
+
+GitHub Actions runs the same script on every push.
 

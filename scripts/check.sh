@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compiles PlutoPay and runs the transfer checks. Exits non-zero if anything fails.
+# Compiles PlutoPay and runs the transfer and fraud checks. Exits non-zero if anything fails.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -16,3 +16,6 @@ echo "Running transfer checks..."
 # User reads latestAccountID.txt from the working directory, so run from a scratch copy.
 cp latestAccountID.txt "$OUT/"
 (cd "$OUT" && java -cp ".:$OLDPWD/$CLASSPATH" TransferChecks)
+
+echo "Running fraud checks..."
+(cd "$OUT" && java -cp ".:$OLDPWD/$CLASSPATH" FraudChecks)

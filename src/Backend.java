@@ -14,6 +14,8 @@ public class Backend implements Serializable {
     private JSONParser parser = new JSONParser();
     private JSONArray objs;
     private static final String SESSION_FILE = "session.ser";
+    /** Shared across logins so the velocity limit applies per account, not per session. */
+    static final FraudGuard fraudGuard = new FraudGuard();
 
 
     private List<User> users;
@@ -113,6 +115,12 @@ public class Backend implements Serializable {
         }
         for (User user : users) {
             if (user.getAccountID() == accountID) {
+                FraudGuard.Decision decision = fraudGuard.review(loggedInUser.getAccountID(), amount);
+                if (decision != FraudGuard.Decision.ALLOW) {
+                    System.out.println();
+                    System.out.println(FraudGuard.message(decision));
+                    return;
+                }
                 if (!transfer(loggedInUser, user, amount)) {
                     System.out.println();
                     System.out.println("Insufficient balance!");
@@ -500,6 +508,12 @@ public class Backend implements Serializable {
                 System.out.println();
                 System.out.println("😏 Can't pay the same account as the " +
                         "shared card owner account!");
+                return;
+            }
+            FraudGuard.Decision decision = fraudGuard.review(payingUser.getAccountID(), amount);
+            if (decision != FraudGuard.Decision.ALLOW) {
+                System.out.println();
+                System.out.println(FraudGuard.message(decision));
                 return;
             }
             if (transfer(payingUser, receivingUser, amount)) {
